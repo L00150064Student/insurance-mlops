@@ -1,0 +1,142 @@
+# ML PIPELINE: preprocess -> train/test -> deliver (Docker Hub) -> deploy (Google VM)
+#
+# Runs when code or data is merged into main, when started manually, or when
+# called by the retrain workflow. Each job is one stage of the pipeline.
+# Jobs run on separate machines, so files are passed between them as
+# artifacts (upload-artifact / download-artifact).
+name: ML Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:        # "Run workflow" button in the Actions tab
+  workflow_call:            # lets retrain.yml reuse this whole pipeline
+
+env:
+  IMAGE: ${{ secrets.DOCKER_HUB_USERNAME }}/insurance-mlops
+
+jobs:
+  # STAGE 1: Data acquisition & preprocessing
+  preprocess:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Clean and validate the raw data
+        run: python src/preprocess.py
+
+      - name: Upload cleaned data for the training job
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-data
+          path: data/processed/
+
+  # STAGE 2: Model training & testing (with a quality gate)
+  train:
+    runs-on: ubuntu-latest
+    needs: preprocess
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download cleaned data
+        uses: actions/download-artifact@v4
+        with:
+          name: clean-data
+          path: data/processed/
+
+      # Fails (and stops the pipeline) if R2 is below the quality gate
+      - name: Train and test the model
+        run: python src/train.py
+
+      - name: Show test results in the run summary
+        run: |
+          echo "### Model test results" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          cat model/metrics.json >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload the trained model
+        uses: actions/upload-artifact@v4
+        with:
+          name: model
+          path: model/
+
+      - name: Upload the MLflow tracking data
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-run
+          path: |
+            mlflow.db
+            mlruns/
+
+  # STAGE 3: Continuous delivery - bake the model into an image, push to Docker Hub
+  deliver:
+    runs-on: ubuntu-latest
+    needs: train
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download the trained model
+        uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: model/
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      # Two tags: the git commit (exact version) and latest
+      - name: Build the image
+        run: |
+          docker build --build-arg MODEL_VERSION=${GITHUB_SHA::7} \
+            -t $IMAGE:${GITHUB_SHA::7} -t $IMAGE:latest .
+
+      - name: Push the image to Docker Hub
+        run: |
+          docker push $IMAGE:${GITHUB_SHA::7}
+          docker push $IMAGE:latest
+
+  # STAGE 4: Deployment - runs ON the Google VM through a self-hosted runner
+  deploy:
+    runs-on: self-hosted
+    needs: deliver
+    steps:
+      - name: Pull the new image
+        run: docker pull $IMAGE:${GITHUB_SHA::7}
+
+      - name: Replace the running container
+        run: |
+          docker rm -f insurance-app || true
+          docker run -d --name insurance-app --restart unless-stopped \
+            -p 5000:5000 $IMAGE:${GITHUB_SHA::7}
+
+      # Check the new container answers before calling the deploy a success
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -sf http://localhost:5000/health; then echo; echo "Deployed OK"; exit 0; fi
+            sleep 3
+          done
+          echo "Health check failed"; docker logs insurance-app; exit 1

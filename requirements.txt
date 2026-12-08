@@ -1,0 +1,4 @@
+# Libraries the pipeline needs (preprocess, train, tests).
+-r requirements-app.txt
+mlflow==3.18.0
+pytest==9.1.1

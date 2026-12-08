@@ -1,0 +1,39 @@
+# CONTINUOUS INTEGRATION
+# Runs on every push to a feature branch and on every pull request into
+# develop or main. It checks the code works BEFORE it can be merged:
+#   1. unit tests          2. the pipeline scripts run end to end
+#   3. the Docker image builds
+# Nothing is pushed or deployed here.
+name: CI - Test and Build
+
+on:
+  push:
+    branches: [ "feature/**" ]
+  pull_request:
+    branches: [ "develop", "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: pytest -v tests/
+
+      - name: Check preprocessing and training run
+        run: |
+          python src/preprocess.py
+          python src/train.py
+
+      - name: Check the Docker image builds
+        run: docker build -t insurance-mlops:ci .

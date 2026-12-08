@@ -1,0 +1,7 @@
+# Libraries the Flask app needs inside the Docker image.
+# scikit-learn is pinned to the SAME version as requirements.txt so the
+# model saved by the pipeline loads correctly in the container.
+flask==3.1.3
+pandas==3.0.5
+scikit-learn==1.9.1
+joblib==1.6.0

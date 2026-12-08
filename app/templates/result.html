@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Prediction Result</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; }
+    .card { max-width: 420px; margin: 40px auto; background: #fff; padding: 24px 28px;
+            border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    h2 { margin-top: 0; color: #1f3b57; }
+    .amount { font-size: 32px; font-weight: bold; color: #1f6feb; margin: 12px 0; }
+    td { padding: 4px 12px 4px 0; }
+    .version { color: #777; font-size: 12px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Predicted yearly charges</h2>
+    <div class="amount">{{ prediction }}</div>
+    <table>
+      {% for key, value in details.items() %}
+      <tr><td>{{ key }}</td><td>{{ value }}</td></tr>
+      {% endfor %}
+    </table>
+    <p><a href="/">Make another prediction</a></p>
+    <div class="version">Model version: {{ version }}</div>
+  </div>
+</body>
+</html>

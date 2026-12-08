@@ -1,0 +1,32 @@
+# CONTINUOUS TRAINING
+# Retrains the model without a code change:
+#   - on a schedule (every Monday at 06:00 UTC), or
+#   - manually from the Actions tab (e.g. after new data is added).
+# It reuses the full ML Pipeline, so a retrained model is only deployed
+# if it passes the same quality gate.
+# (New data merged into main also retrains, because ml-pipeline.yml runs on every push to main.)
+name: Retrain Model
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why is this retrain being run?"
+        required: false
+        default: "manual retrain"
+
+jobs:
+  log-trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record why the retrain started
+        run: |
+          echo "Event: ${{ github.event_name }}"
+          echo "Reason: ${{ github.event.inputs.reason || 'scheduled weekly retrain' }}"
+
+  retrain:
+    needs: log-trigger
+    uses: ./.github/workflows/ml-pipeline.yml
+    secrets: inherit
