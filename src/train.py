@@ -3,16 +3,16 @@ STAGE 2 - Model Training & Testing
 
 Trains a Linear Regression model that predicts yearly insurance charges.
 
-  inputs  (features): age, sex, bmi, children, smoker, region
-  output  (target)  : charges
+  inputs  (features) : age, sex, bmi, children, smoker, region
+  output  (target)   : charges
 
 The data is split 80% train / 20% test. The model is scored on the test set
 and the run is logged to MLflow (hyperparameters + metrics).
-If the R2 score is below MIN_R2 the script fails, which stops the pipeline,
+Guard : If the R2 score is below MIN_R2 the script will fail, and this stops the pipeline,
 so a poor model is never built into an image or deployed.
 
-  input : data/processed/insurance_clean.csv
-  output: model/model.pkl, model/metrics.json
+input : data/processed/insurance_clean.csv
+output: model/model.pkl, model/metrics.json
 
 Run:  python src/train.py
 """
