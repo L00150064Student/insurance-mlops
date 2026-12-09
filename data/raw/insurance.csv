@@ -1337,3 +1337,7 @@ age,sex,bmi,children,smoker,region,charges
 18,female,36.85,0,no,southeast,1629.8335
 21,female,25.8,0,no,southwest,2007.945
 61,female,29.07,0,yes,northwest,29141.3603
+45,female,31.2,2,no,northwest,9800.50
+52,male,27.4,1,yes,southeast,24500.00
+29,female,22.8,0,no,southwest,3400.75
+200,male,30.0,1,no,northeast,5000.00
