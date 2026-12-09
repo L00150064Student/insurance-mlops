@@ -4,8 +4,8 @@ STAGE 1 - Data Acquisition & Preprocessing
 Reads the raw insurance dataset, validates it and cleans it, then writes
 the cleaned file that the training stage uses.
 
-  input : data/raw/insurance.csv
-  output: data/processed/insurance_clean.csv
+input : data/raw/insurance.csv
+output: data/processed/insurance_clean.csv
 
 Run:  python src/preprocess.py
 """
